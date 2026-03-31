@@ -1,0 +1,157 @@
+
+<style>
+  * { margin: 0; padding: 0; box-sizing: border-box; }
+  #loader {
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+    min-height: 500px; background: #0a0a0a; border-radius: 12px; padding: 16px;
+  }
+  .terminal {
+    background: #111; border: 1px solid #222; border-radius: 8px;
+    padding: clamp(14px, 4vw, 24px) clamp(14px, 4vw, 32px);
+    width: 100%; max-width: 480px; font-family: 'Courier New', monospace;
+  }
+  .term-bar { display: flex; gap: 6px; margin-bottom: 12px; }
+  .dot { width: 11px; height: 11px; border-radius: 50%; flex-shrink: 0; }
+  .dot-r { background: #ff5f57; } .dot-y { background: #febc2e; } .dot-g { background: #28c840; }
+  .term-title { text-align: center; font-size: clamp(9px, 2vw, 11px); color: #555; margin-bottom: 14px; letter-spacing: 1px; }
+  .log-line { font-size: clamp(11px, 2.5vw, 13px); color: #0f0; line-height: 1.9; word-break: break-word; }
+  .log-line.done { color: #28c840; } .log-line.err { color: #f55; } .log-line.warn { color: #febc2e; }
+  .progress-bar { margin-top: 16px; background: #222; border-radius: 4px; height: 5px; overflow: hidden; }
+  .progress-fill { height: 100%; background: #28c840; border-radius: 4px; width: 0%; transition: width 0.4s ease; }
+  @keyframes blink { 50% { opacity: 0; } }
+
+  #reveal {
+    display: none; min-height: 500px; border-radius: 12px; background: #fff200;
+    align-items: center; justify-content: center; flex-direction: column;
+    text-align: center; padding: clamp(24px, 6vw, 48px) clamp(16px, 5vw, 40px);
+    overflow: hidden; position: relative;
+  }
+  #reveal.show { display: flex; }
+
+  .big-title {
+    font-size: clamp(32px, 10vw, 60px); font-weight: 900; color: #111;
+    line-height: 1.05; letter-spacing: -1px; text-transform: uppercase;
+    animation: pop 0.6s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+    position: relative; z-index: 1;
+  }
+  .sub {
+    font-size: clamp(14px, 4vw, 22px); color: #333; margin-top: 10px;
+    animation: pop 0.6s 0.2s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+    position: relative; z-index: 1; padding: 0 8px;
+  }
+  @keyframes pop { from { transform: scale(0.3); opacity: 0; } to { transform: scale(1); opacity: 1; } }
+
+  .emoji-rain { position: absolute; top: 0; left: 0; width: 100%; height: 100%; pointer-events: none; }
+  .falling-emoji { position: absolute; animation: fall linear infinite; }
+  @keyframes fall {
+    0% { transform: translateY(-60px) rotate(0deg); opacity: 1; }
+    100% { transform: translateY(620px) rotate(360deg); opacity: 0; }
+  }
+
+  .share-btn {
+    margin-top: clamp(18px, 5vw, 28px); background: #111; color: #fff200; border: none;
+    padding: clamp(11px, 3vw, 14px) clamp(22px, 6vw, 32px);
+    font-size: clamp(13px, 3.5vw, 16px); font-weight: 700; border-radius: 50px;
+    cursor: pointer; letter-spacing: 0.5px;
+    animation: pop 0.6s 0.5s cubic-bezier(0.175, 0.885, 0.32, 1.275) both;
+    transition: transform 0.1s; position: relative; z-index: 1;
+  }
+  .share-btn:hover { transform: scale(1.05); }
+  .share-btn:active { transform: scale(0.97); }
+</style>
+
+<div id="loader">
+  <div class="terminal">
+    <div class="term-bar"><div class="dot dot-r"></div><div class="dot dot-y"></div><div class="dot dot-g"></div></div>
+    <div class="term-title">SYSTEM TERMINAL v2.0 — SECURE CONNECTION</div>
+    <div id="log-container"></div>
+    <div class="progress-bar"><div class="progress-fill" id="prog"></div></div>
+  </div>
+</div>
+
+<div id="reveal">
+  <div class="emoji-rain" id="rain"></div>
+  <div class="big-title">Happy<br>April Fools! 🎉</div>
+  <div class="sub">😂 Got you!! You just got pranked! 😂</div>
+  <button class="share-btn" onclick="restart()">🔄 Prank someone else</button>
+</div>
+
+<script>
+const steps = [
+  { text: "[INFO]  Connecting to secure server...", cls: "", delay: 600 },
+  { text: "[OK]    Connection established → 192.168.0.1", cls: "done", delay: 700 },
+  { text: "[INFO]  Authenticating credentials...", cls: "", delay: 800 },
+  { text: "[OK]    Authentication successful", cls: "done", delay: 500 },
+  { text: "[INFO]  Loading system modules...", cls: "", delay: 900 },
+  { text: "[WARN]  Module checksum mismatch detected", cls: "warn", delay: 600 },
+  { text: "[INFO]  Obtaining encrypted data packets...", cls: "", delay: 1100 },
+  { text: "[OK]    Data packets received (2,847 records)", cls: "done", delay: 700 },
+  { text: "[INFO]  Decrypting payload...", cls: "", delay: 1000 },
+  { text: "[OK]    Decryption complete", cls: "done", delay: 500 },
+  { text: "[INFO]  Running integrity checks...", cls: "", delay: 800 },
+  { text: "[WARN]  Anomaly detected in sector 7G", cls: "warn", delay: 700 },
+  { text: "[INFO]  Analyzing anomaly...", cls: "", delay: 1200 },
+  { text: "[ERR]   CRITICAL: Unexpected payload found!!", cls: "err", delay: 800 },
+  { text: "[INFO]  Deploying payload now...", cls: "", delay: 1000 },
+  { text: "[OK]    Payload deployed successfully 😂", cls: "done", delay: 400 },
+];
+
+const EMOJIS = ["😂","🤣","😆","😹","🎉","🎊","😜","🙈","💀","😅"];
+let logEl = document.getElementById("log-container");
+let prog = document.getElementById("prog");
+
+function addLine(step, idx) {
+  let div = document.createElement("div");
+  div.className = "log-line " + step.cls;
+  div.textContent = step.text;
+  logEl.appendChild(div);
+  logEl.scrollTop = logEl.scrollHeight;
+  prog.style.width = Math.round(((idx + 1) / steps.length) * 100) + "%";
+}
+
+function runSteps() {
+  let delay = 0;
+  steps.forEach((step, i) => {
+    delay += step.delay;
+    setTimeout(() => {
+      addLine(step, i);
+      if (i === steps.length - 1) setTimeout(showReveal, 1000);
+    }, delay);
+  });
+}
+
+function showReveal() {
+  document.getElementById("loader").style.display = "none";
+  let rev = document.getElementById("reveal");
+  rev.classList.add("show");
+  spawnEmojis();
+}
+
+function spawnEmojis() {
+  let rain = document.getElementById("rain");
+  rain.innerHTML = "";
+  for (let i = 0; i < 35; i++) {
+    let span = document.createElement("span");
+    span.className = "falling-emoji";
+    span.textContent = EMOJIS[Math.floor(Math.random() * EMOJIS.length)];
+    span.style.left = Math.random() * 100 + "%";
+    span.style.animationDuration = (2 + Math.random() * 3) + "s";
+    span.style.animationDelay = (Math.random() * 3) + "s";
+    span.style.fontSize = clamp(18, 36) + "px";
+    rain.appendChild(span);
+  }
+}
+
+function clamp(min, max) { return Math.floor(min + Math.random() * (max - min)); }
+
+function restart() {
+  document.getElementById("reveal").classList.remove("show");
+  let loader = document.getElementById("loader");
+  loader.style.display = "flex";
+  logEl.innerHTML = "";
+  prog.style.width = "0%";
+  setTimeout(runSteps, 400);
+}
+
+runSteps();
+</script>
